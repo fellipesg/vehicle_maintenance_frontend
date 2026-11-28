@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/api_error.dart';
@@ -340,15 +341,34 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 24),
           const _SectionHeader(title: 'Sobre'),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.info_outline),
-              title: Text('RevisaLog'),
-              subtitle: Text('Versão 1.0.0'),
-            ),
-          ),
+          const Card(child: _AppVersionTile()),
         ],
       ),
+    );
+  }
+}
+
+/// Versão e build do pacote instalado, lidos do próprio app: é o que o usuário informa ao
+/// suporte, então não pode ser um texto fixo que fica para trás a cada release.
+class _AppVersionTile extends StatelessWidget {
+  const _AppVersionTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+        return ListTile(
+          leading: const Icon(Icons.info_outline),
+          title: const Text('RevisaLog'),
+          subtitle: Text(
+            info == null
+                ? 'Versão'
+                : 'Versão ${info.version} (${info.buildNumber})',
+          ),
+        );
+      },
     );
   }
 }
