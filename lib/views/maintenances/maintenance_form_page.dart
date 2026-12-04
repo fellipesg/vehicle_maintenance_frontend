@@ -9,6 +9,7 @@ import '../../models/warranty_template.dart';
 import '../../services/api_error.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/workshop_under_review_notice.dart';
 import 'maintenance_item_form_dialog.dart';
 import '../workshops/workshop_search_page.dart';
 import '../workshop_vehicles/workshop_chassis_page.dart'
@@ -306,6 +307,8 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
       _isLoading = true;
     });
 
+    ApiException? failure;
+
     try {
       final apiService = Provider.of<ApiService>(context, listen: false);
 
@@ -421,14 +424,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
             response.data['message'] ?? 'Erro ao salvar manutenção');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(apiErrorMessage(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      failure = ApiException.from(e);
     } finally {
       if (mounted) {
         setState(() {
@@ -436,6 +432,24 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
         });
       }
     }
+
+    // O aviso vem depois de o botão parar de girar: o diálogo da oficina em
+    // análise espera a pessoa fechar, e um spinner atrás dele não para nunca.
+    if (failure == null || !mounted) {
+      return;
+    }
+
+    if (failure.isWorkshopUnderReview) {
+      await showWorkshopUnderReviewNotice(context);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(failure.message),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   @override

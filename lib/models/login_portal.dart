@@ -52,8 +52,10 @@ extension LoginPortalX on LoginPortal {
         LoginPortal.admin => const Color(0xFFEA580C),
       };
 
-  bool get showInHub =>
-      this == LoginPortal.usuario || this == LoginPortal.lojista;
+  /// O Painel administrador fica fora: é web apenas. Oficina entra porque o
+  /// `POST /login` aceita o portal `oficina` e o app já tem as telas do papel
+  /// (busca por chassi, OS, garantias).
+  bool get showInHub => this != LoginPortal.admin;
 
   /// Só proprietário. O backend aceita auto-cadastro apenas para `user`
   /// ("Public registration is only available for vehicle owners"); contas de
