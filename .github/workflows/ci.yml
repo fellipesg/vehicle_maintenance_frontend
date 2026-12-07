@@ -80,6 +80,12 @@ jobs:
           channel: stable
           cache: true
 
-      # Para corrigir localmente: dart format lib test integration_test
+      # O dart format escolhe o estilo pela versão de linguagem do pacote, que ele lê
+      # em .dart_tool/package_config.json. Sem o pub get, ele cai no estilo da versão
+      # mais nova do Dart e acusa como "Changed" arquivos que já estão formatados.
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Para corrigir localmente: dart format lib test integration_test test_driver
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
