@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../models/portal_hint.dart';
+
 /// Erro da API já traduzido para uma mensagem que pode ir direto para a tela.
 ///
 /// O backend responde no envelope `{success, message, errors}` e valida em pt_BR,
@@ -11,6 +13,8 @@ class ApiException implements Exception {
     this.statusCode,
     this.fieldErrors = const {},
     this.isWorkshopUnderReview = false,
+    this.errorCode,
+    this.portals = const [],
   });
 
   final String message;
@@ -22,6 +26,19 @@ class ApiException implements Exception {
   /// falta de permissão nem erro de rede, então a tela pode explicar a espera
   /// em vez de só mostrar o erro.
   final bool isWorkshopUnderReview;
+
+  /// `error_code` do corpo, quando o backend manda um. Hoje só `WRONG_PORTAL`.
+  final String? errorCode;
+
+  /// Áreas que o e-mail tentado abre de verdade (`data.portals` do 403
+  /// `WRONG_PORTAL`), na ordem do hub. Vazio quando o backend não contou — ele
+  /// omite a dica de propósito para e-mail sem conta nenhuma, para a resposta
+  /// não revelar se o endereço existe.
+  final List<PortalHint> portals;
+
+  /// 403 de área errada: a senha está certa, a conta existe, mas não neste
+  /// portal. Sem isso a tela mostrava a mesma frase de credencial inválida.
+  bool get isWrongPortal => errorCode == 'WRONG_PORTAL';
 
   /// Erros por campo, como o backend devolve em `errors` (ex.: `kilometers`,
   /// `items.0.name`). Vazio quando a resposta não trouxe validação.
@@ -94,7 +111,29 @@ ApiException _fromDio(DioException error, {String? fallback}) {
     message,
     statusCode: status,
     fieldErrors: fieldErrors,
+    errorCode: _errorCodeFrom(error.response?.data),
+    portals: _portalsFrom(error.response?.data),
   );
+}
+
+String? _errorCodeFrom(dynamic data) {
+  if (data is! Map) {
+    return null;
+  }
+
+  final code = data['error_code'];
+
+  return (code is String && code.trim().isNotEmpty) ? code.trim() : null;
+}
+
+List<PortalHint> _portalsFrom(dynamic data) {
+  if (data is! Map) {
+    return const [];
+  }
+
+  final payload = data['data'];
+
+  return payload is Map ? PortalHint.listFrom(payload['portals']) : const [];
 }
 
 /// Compara pela frase do middleware, e não só pelo 403: o mesmo status cobre

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vehicle_maintenance/models/login_portal.dart';
 import 'package:vehicle_maintenance/services/api_error.dart';
 
 DioException dioError({
@@ -174,6 +175,69 @@ void main() {
 
       expect(exception.isWorkshopUnderReview, isFalse);
       expect(exception.message, 'Este veículo pertence a outra oficina.');
+    });
+  });
+
+  group('ApiException.from on the wrong-portal 403', () {
+    test('reads error_code and the areas the e-mail opens', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'This account does not have access to this portal.',
+          'error_code': 'WRONG_PORTAL',
+          'data': {
+            'portals': [
+              {'portal': 'oficina', 'label': 'Oficina'},
+            ],
+          },
+        },
+      ));
+
+      expect(exception.isWrongPortal, isTrue);
+      expect(exception.errorCode, 'WRONG_PORTAL');
+      expect(exception.portals.single.loginPortal, LoginPortal.oficina);
+    });
+
+    test('tolerates the 403 the API sends with no hint at all', () {
+      // Sem conta nenhuma no e-mail o backend omite `error_code` e `data` de
+      // propósito: uma lista vazia contaria que o endereço existe.
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'This account does not have access to this portal.',
+        },
+      ));
+
+      expect(exception.isWrongPortal, isFalse);
+      expect(exception.errorCode, isNull);
+      expect(exception.portals, isEmpty);
+    });
+
+    test('does not choke on a body without the data envelope', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'error_code': 'WRONG_PORTAL',
+          'data': 'texto onde devia vir objeto',
+        },
+      ));
+
+      expect(exception.isWrongPortal, isTrue);
+      expect(exception.portals, isEmpty);
+    });
+
+    test('leaves error_code null on every other error', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 422,
+        body: const {
+          'errors': {'email': ['O campo e-mail é obrigatório.']},
+        },
+      ));
+
+      expect(exception.errorCode, isNull);
+      expect(exception.isWrongPortal, isFalse);
     });
   });
 

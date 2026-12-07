@@ -9,7 +9,9 @@ import '../../models/login_portal.dart';
 import '../../models/login_result.dart';
 import '../../services/apple_sign_in.dart';
 import '../../services/google_sign_in.dart';
+import '../../services/api_error.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/wrong_portal_notice.dart';
 import 'forgot_password_page.dart';
 import 'oauth_webview_page.dart';
 import 'register_page.dart';
@@ -23,9 +25,14 @@ class LoginPage extends StatefulWidget {
     this.loadAppleCredential = loadAppleSignInCredential,
     this.loadGoogleToken = loadGoogleIdToken,
     this.browserSocialLoginEnabled = false,
+    this.initialEmail,
   });
 
   final LoginPortal portal;
+
+  /// Preenchido quando a pessoa chega aqui pelo aviso de área errada: ela já
+  /// digitou o e-mail uma vez, e mandá-la digitar de novo desfaria o atalho.
+  final String? initialEmail;
 
   /// When null, Sign in with Apple is offered only on iOS.
   final bool? appleSignInEnabled;
@@ -53,6 +60,15 @@ class _LoginPageState extends State<LoginPage> {
   LoginPortal get _portal => widget.portal;
 
   @override
+  void initState() {
+    super.initState();
+    final email = widget.initialEmail;
+    if (email != null && email.isNotEmpty) {
+      _emailController.text = email;
+    }
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -63,6 +79,8 @@ class _LoginPageState extends State<LoginPage> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
+
+    Object? failure;
 
     setState(() {
       _isLoading = true;
@@ -103,14 +121,7 @@ class _LoginPageState extends State<LoginPage> {
           );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_friendlyError(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      failure = e;
     } finally {
       if (mounted) {
         setState(() {
@@ -118,6 +129,50 @@ class _LoginPageState extends State<LoginPage> {
         });
       }
     }
+
+    // O erro vai para depois do `finally`: a dica de área errada abre um
+    // diálogo que espera a pessoa, e um botão girando atrás dele não para.
+    await _showLoginError(failure);
+  }
+
+  /// Caminho único de erro das três formas de entrar (e-mail, Apple, Google).
+  Future<void> _showLoginError(Object? error) async {
+    if (error == null || !mounted) {
+      return;
+    }
+
+    final apiError = ApiException.from(error);
+    final elsewhere = portalsOtherThan(_portal, apiError.portals);
+
+    if (apiError.isWrongPortal && elsewhere.isNotEmpty) {
+      final chosen = await showWrongPortalNotice(
+        context,
+        attempted: _portal,
+        hints: elsewhere,
+      );
+
+      if (chosen == null || !mounted) {
+        return;
+      }
+
+      // Substitui esta tela: a pessoa volta ao hub, não à área errada.
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => LoginPage(
+            portal: chosen,
+            initialEmail: _emailController.text.trim(),
+          ),
+        ),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_friendlyError(error)),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   String _friendlyError(Object e) {
@@ -150,6 +205,8 @@ class _LoginPageState extends State<LoginPage> {
   bool get _showAppleSignIn => widget.appleSignInEnabled ?? Platform.isIOS;
 
   Future<void> _handleAppleLogin() async {
+    Object? failure;
+
     setState(() {
       _isLoading = true;
     });
@@ -196,14 +253,7 @@ class _LoginPageState extends State<LoginPage> {
           );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_friendlyError(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      failure = e;
     } finally {
       if (mounted) {
         setState(() {
@@ -211,9 +261,15 @@ class _LoginPageState extends State<LoginPage> {
         });
       }
     }
+
+    // O erro vai para depois do `finally`: a dica de área errada abre um
+    // diálogo que espera a pessoa, e um botão girando atrás dele não para.
+    await _showLoginError(failure);
   }
 
   Future<void> _handleGoogleLogin() async {
+    Object? failure;
+
     setState(() {
       _isLoading = true;
     });
@@ -258,14 +314,7 @@ class _LoginPageState extends State<LoginPage> {
           );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_friendlyError(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      failure = e;
     } finally {
       if (mounted) {
         setState(() {
@@ -273,6 +322,10 @@ class _LoginPageState extends State<LoginPage> {
         });
       }
     }
+
+    // O erro vai para depois do `finally`: a dica de área errada abre um
+    // diálogo que espera a pessoa, e um botão girando atrás dele não para.
+    await _showLoginError(failure);
   }
 
   Future<void> _handleSSOLogin(String provider) async {
