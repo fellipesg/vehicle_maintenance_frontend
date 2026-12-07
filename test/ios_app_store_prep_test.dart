@@ -187,7 +187,8 @@ void main() {
     expect(appDelegate, isNot(contains('parameters:')));
     expect(
       appDelegate.indexOf('GeneratedPluginRegistrant.register(with: registry)'),
-      lessThan(appDelegate.indexOf('registerMetaEventsChannel(with: registry)')),
+      lessThan(
+          appDelegate.indexOf('registerMetaEventsChannel(with: registry)')),
     );
   });
 

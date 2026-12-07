@@ -68,7 +68,8 @@ void main() {
       (tester) async {
     final apiService = _RecordingApiService();
 
-    await tester.pumpWidget(_wrap(VehicleFormPage(vehicle: _vehicle()), apiService));
+    await tester
+        .pumpWidget(_wrap(VehicleFormPage(vehicle: _vehicle()), apiService));
     await tester.pumpAndSettle();
 
     await tester.enterText(_renavamField(), '');
@@ -85,7 +86,8 @@ void main() {
     final apiService = _RecordingApiService();
 
     await tester.pumpWidget(
-      _wrap(VehicleFormPage(vehicle: _vehicle(renavam: '1234567890')), apiService),
+      _wrap(VehicleFormPage(vehicle: _vehicle(renavam: '1234567890')),
+          apiService),
     );
     await tester.pumpAndSettle();
 
@@ -100,7 +102,8 @@ void main() {
   testWidgets('never sends renavam as null on update', (tester) async {
     final apiService = _RecordingApiService();
 
-    await tester.pumpWidget(_wrap(VehicleFormPage(vehicle: _vehicle()), apiService));
+    await tester
+        .pumpWidget(_wrap(VehicleFormPage(vehicle: _vehicle()), apiService));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Atualizar'));

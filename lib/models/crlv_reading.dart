@@ -27,10 +27,10 @@ class CrlvExistingVehicle {
   });
 
   String get title => [
-    brand,
-    model,
-    if (year != null) '$year',
-  ].where((part) => part.trim().isNotEmpty).join(' ');
+        brand,
+        model,
+        if (year != null) '$year',
+      ].where((part) => part.trim().isNotEmpty).join(' ');
 
   factory CrlvExistingVehicle.fromJson(Map<String, dynamic> json) {
     return CrlvExistingVehicle(

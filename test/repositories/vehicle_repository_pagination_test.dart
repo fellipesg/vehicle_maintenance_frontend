@@ -166,7 +166,8 @@ class _OverlappingAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    final page = int.tryParse(options.queryParameters['page']?.toString() ?? '1') ?? 1;
+    final page =
+        int.tryParse(options.queryParameters['page']?.toString() ?? '1') ?? 1;
 
     return ResponseBody.fromString(
       jsonEncode({

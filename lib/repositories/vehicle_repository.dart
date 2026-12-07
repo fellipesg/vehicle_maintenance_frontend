@@ -220,8 +220,10 @@ class VehicleRepository extends ChangeNotifier {
         _vehicles = _parseVehicles(list);
         // Restaurados junto da lista: com ETag válido o refresh responde 304 e
         // não traz `meta`, e sem eles o "carregar mais" sumiria.
-        _loadedPage = decoded['loadedPage'] is int ? decoded['loadedPage'] as int : 1;
-        _lastPage = decoded['lastPage'] is int ? decoded['lastPage'] as int : null;
+        _loadedPage =
+            decoded['loadedPage'] is int ? decoded['loadedPage'] as int : 1;
+        _lastPage =
+            decoded['lastPage'] is int ? decoded['lastPage'] as int : null;
         if (savedAt != null) {
           _lastSyncedAt = DateTime.tryParse(savedAt);
         }

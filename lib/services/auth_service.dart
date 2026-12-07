@@ -343,7 +343,8 @@ class AuthService {
 
       return result;
     } on DioException catch (e) {
-      throw ApiException.from(e, fallback: 'Unable to authenticate with Apple.');
+      throw ApiException.from(e,
+          fallback: 'Unable to authenticate with Apple.');
     } catch (e) {
       if (e is Exception) {
         rethrow;

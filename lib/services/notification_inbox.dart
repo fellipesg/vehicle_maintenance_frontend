@@ -26,8 +26,7 @@ class NotificationInbox extends ChangeNotifier {
 
   Future<void> refreshUnreadCount() async {
     try {
-      final response =
-          await _apiService.dio.get('/notifications/unread-count');
+      final response = await _apiService.dio.get('/notifications/unread-count');
       final count = response.data?['data']?['unread_count'];
       _setUnread(int.tryParse(count.toString()) ?? 0);
     } catch (e) {

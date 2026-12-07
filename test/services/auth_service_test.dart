@@ -279,8 +279,7 @@ void main() {
       expect(authService.user?['email'], 'relay@privaterelay.appleid.com');
     });
 
-    test('loginWithGoogle posts the id token and stores the session',
-        () async {
+    test('loginWithGoogle posts the id token and stores the session', () async {
       Map<String, dynamic>? body;
       apiService.dio.interceptors.add(
         InterceptorsWrapper(

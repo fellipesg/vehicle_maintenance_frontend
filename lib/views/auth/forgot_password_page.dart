@@ -70,9 +70,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         return;
       }
 
-      final message = response.data is Map
-          ? response.data['message']?.toString()
-          : null;
+      final message =
+          response.data is Map ? response.data['message']?.toString() : null;
 
       setState(() {
         _isSending = false;

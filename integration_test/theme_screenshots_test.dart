@@ -51,7 +51,7 @@ Future<void> captureScreenshot(WidgetTester tester, String name) async {
       return;
     }
 
-    final image = await boundary!.toImage(pixelRatio: 3);
+    final image = await boundary.toImage(pixelRatio: 3);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/theme-shots/$name.png');

@@ -60,7 +60,8 @@ void main() {
         exception.message,
         'O campo renavam é obrigatório.\nO campo placa já está em uso.',
       );
-      expect(exception.fieldErrors.keys, containsAll(['renavam', 'license_plate']));
+      expect(exception.fieldErrors.keys,
+          containsAll(['renavam', 'license_plate']));
     });
 
     test('keeps nested item keys addressable', () {
