@@ -168,6 +168,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('LoginHubPage', () {
+    test('oficina is reachable in the app and admin stays web-only', () {
+      // O hub é a tela inicial do app: portal fora de `showInHub` é papel que
+      // ninguém consegue acessar pelo celular.
+      expect(LoginPortal.usuario.showInHub, isTrue);
+      expect(LoginPortal.lojista.showInHub, isTrue);
+      expect(LoginPortal.oficina.showInHub, isTrue);
+      expect(
+        LoginPortal.admin.showInHub,
+        isFalse,
+        reason: 'o Painel administrador é só web',
+      );
+    });
+
     testWidgets('shows hub copy and only app-visible portal cards',
         (tester) async {
       await tester.pumpWidget(

@@ -10,10 +10,18 @@ class ApiException implements Exception {
     this.message, {
     this.statusCode,
     this.fieldErrors = const {},
+    this.isWorkshopUnderReview = false,
   });
 
   final String message;
   final int? statusCode;
+
+  /// `true` no 403 que o middleware `EnsureWorkshopApproved` devolve enquanto a
+  /// oficina está em análise: a conta entrou e lê tudo, mas nenhuma escrita
+  /// passa até a equipe aprovar o cadastro. É um estado conhecido da conta, não
+  /// falta de permissão nem erro de rede, então a tela pode explicar a espera
+  /// em vez de só mostrar o erro.
+  final bool isWorkshopUnderReview;
 
   /// Erros por campo, como o backend devolve em `errors` (ex.: `kilometers`,
   /// `items.0.name`). Vazio quando a resposta não trouxe validação.
@@ -54,8 +62,26 @@ String apiErrorMessage(Object? error, {String? fallback}) =>
 
 const String _genericFallback = 'Algo deu errado. Tente novamente.';
 
+/// Oficina recém-cadastrada fica em análise até a equipe aprovar. Nesse estado
+/// o backend libera a leitura e recusa toda escrita com 403 e uma mensagem em
+/// inglês — a única resposta de erro da API que chega ao app sem tradução.
+/// Traduzir aqui cobre de uma vez toda tela de escrita da oficina (OS, veículo
+/// por chassi, perfil, convite ao proprietário).
+const String workshopUnderReviewMessage =
+    'Sua oficina ainda está em análise. Você poderá registrar OS e cadastrar '
+    'veículos quando a equipe aprovar o cadastro.';
+
 ApiException _fromDio(DioException error, {String? fallback}) {
   final status = error.response?.statusCode;
+
+  if (_isWorkshopUnderReview(status, error.response?.data)) {
+    return const ApiException(
+      workshopUnderReviewMessage,
+      statusCode: 403,
+      isWorkshopUnderReview: true,
+    );
+  }
+
   final fieldErrors = _fieldErrorsFrom(error.response?.data);
 
   final message = _messageFromBody(error.response?.data, fieldErrors) ??
@@ -69,6 +95,19 @@ ApiException _fromDio(DioException error, {String? fallback}) {
     statusCode: status,
     fieldErrors: fieldErrors,
   );
+}
+
+/// Compara pela frase do middleware, e não só pelo 403: o mesmo status cobre
+/// "Você não tem permissão para fazer isso", que não é espera de aprovação.
+bool _isWorkshopUnderReview(int? status, dynamic data) {
+  if (status != 403 || data is! Map) {
+    return false;
+  }
+
+  final message = data['message'];
+
+  return message is String &&
+      message.toLowerCase().contains('workshop is still under review');
 }
 
 Map<String, List<String>> _fieldErrorsFrom(dynamic data) {

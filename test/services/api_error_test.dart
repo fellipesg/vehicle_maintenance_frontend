@@ -136,6 +136,47 @@ void main() {
     });
   });
 
+  group('ApiException.from on a workshop still under review', () {
+    test('translates the EnsureWorkshopApproved 403 and flags the state', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Your workshop is still under review. '
+              'You cannot create or change records yet.',
+        },
+      ));
+
+      expect(exception.isWorkshopUnderReview, isTrue);
+      expect(exception.statusCode, 403);
+      expect(exception.message, workshopUnderReviewMessage);
+      expect(exception.message, isNot(contains('under review')));
+    });
+
+    test('keeps the generic 403 message for any other denial', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {'success': false},
+      ));
+
+      expect(exception.isWorkshopUnderReview, isFalse);
+      expect(exception.message, 'Você não tem permissão para fazer isso.');
+    });
+
+    test('does not flag the state on a 403 from another rule', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Este veículo pertence a outra oficina.',
+        },
+      ));
+
+      expect(exception.isWorkshopUnderReview, isFalse);
+      expect(exception.message, 'Este veículo pertence a outra oficina.');
+    });
+  });
+
   group('apiErrorMessage', () {
     test('strips the Dart Exception prefix', () {
       expect(
