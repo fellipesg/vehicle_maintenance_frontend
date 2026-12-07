@@ -27,6 +27,11 @@ Future<LoginPortal?> showWrongPortalNotice(
     context: context,
     builder: (dialogContext) => AlertDialog(
       key: const Key('wrong_portal_notice'),
+      // Rola de propósito: com duas áreas na lista o conteúdo já não cabe em
+      // paisagem nem em retrato com o teclado aberto, e sem isto o `Column`
+      // estoura — em release a última área sai cortada, sem toque, que é
+      // justamente o atalho que este aviso existe para dar.
+      scrollable: true,
       title: const Text('Esta conta entra em outra área'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
