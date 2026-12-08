@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/login_result.dart';
 import '../models/profile_address.dart';
+import '../models/workshop_review_status.dart';
 import '../repositories/vehicle_repository.dart';
 import 'api_error.dart';
 import 'api_service.dart';
@@ -57,6 +58,17 @@ class AuthService {
   bool get hasMaintenancePhotos => MaintenancePhotosFeature.isEnabledFor(user);
 
   bool get hasTwoFactorEnabled => user?['has_two_factor_enabled'] == true;
+
+  /// Situação da análise do cadastro da oficina (`workshop_status` do `/me`).
+  WorkshopReviewStatus get workshopReview =>
+      WorkshopReviewStatus.fromUser(user);
+
+  /// `true` quando a API vai recusar toda escrita desta oficina. Serve para
+  /// avisar antes do formulário; o 403 do `EnsureWorkshopApproved` continua
+  /// sendo a última linha, para a conta gravada antes deste campo existir e
+  /// para a aprovação que cai enquanto a tela está aberta.
+  bool get workshopWritesBlocked =>
+      isWorkshopUser && workshopReview.blocksWrites;
 
   int? get workshopId {
     final value = user?['workshop_id'];

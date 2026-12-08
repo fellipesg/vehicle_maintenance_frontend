@@ -12,6 +12,7 @@ import 'notifications/notifications_page.dart';
 import '../services/notification_inbox.dart';
 import '../services/workshop_records_inbox.dart';
 import '../widgets/workshop_records/pending_workshop_records_card.dart';
+import '../widgets/workshop_review_banner.dart';
 import 'profile/profile_edit_page.dart';
 import 'profile/settings_page.dart';
 import 'vehicles/vehicle_form_page.dart';
@@ -235,10 +236,17 @@ class _VehiclesPageState extends State<VehiclesPage> {
     final isWorkshop = auth.isWorkshopUser;
     final showRecordsCard = !isAdmin && !isWorkshop;
 
+    // Oficina em análise (ou recusada): a API recusa toda escrita, então os
+    // botões que levam a formulário saem de cena e o banner diz por quê. Antes
+    // disso a pessoa preenchia a OS inteira para só então ver o 403.
+    final writesBlocked = auth.workshopWritesBlocked;
+    final showWriteActions = !isAdmin && !writesBlocked;
+
     if (vehicles.isEmpty) {
       return Column(
         children: [
           if (showRecordsCard) const PendingWorkshopRecordsCard(),
+          const WorkshopReviewBanner(),
           Expanded(
             child: Center(
               child: Column(
@@ -265,7 +273,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
-                  if (!isAdmin) ...[
+                  if (showWriteActions) ...[
                     const SizedBox(height: 24),
                     ElevatedButton.icon(
                       onPressed: () async {
@@ -297,6 +305,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
       body: Column(
         children: [
           if (showRecordsCard) const PendingWorkshopRecordsCard(),
+          const WorkshopReviewBanner(),
           if (isAdmin)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -319,7 +328,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                 padding: const EdgeInsets.all(16),
                 itemCount: vehicles.length +
                     (repository.hasMore ? 1 : 0) +
-                    (isAdmin ? 0 : 1),
+                    (showWriteActions ? 1 : 0),
                 itemBuilder: (context, index) {
                   if (repository.hasMore && index == vehicles.length) {
                     return LoadMoreButton(
