@@ -89,3 +89,56 @@ jobs:
       # Para corrigir localmente: dart format lib test integration_test test_driver
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+
+  android-build:
+    name: Android build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # android/app/build.gradle compila com Java 17.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Os três arquivos abaixo ficam fora do git. Os .example têm a forma certa e o
+      # package_name certo, o que basta para compilar; o APK gerado não fala com o
+      # Firebase de verdade e não é publicado.
+      - name: Provide Firebase placeholders
+        run: |
+          cp lib/firebase_options.dart.example lib/firebase_options.dart
+          cp android/app/google-services.json.example android/app/google-services.json
+
+      # Build release, e não debug, para passar pelo R8 e pelas regras de minificação,
+      # que é onde quebra o que só aparece na hora de gerar a versão da loja. Sem
+      # android/key.properties o Gradle para no empacotamento, então a CI gera uma
+      # keystore descartável, válida por um dia, só para este job.
+      - name: Provide throwaway signing key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" \
+            -storepass ci-only -keypass ci-only -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 -dname "CN=CI"
+          cat > android/key.properties <<PROPS
+          storeFile=$RUNNER_TEMP/ci.jks
+          storePassword=ci-only
+          keyAlias=ci
+          keyPassword=ci-only
+          PROPS
+
+      # Só arm64 para encurtar o job: compila o mesmo código Kotlin/Java e o mesmo R8
+      # que o appbundle da loja.
+      - name: Build release APK
+        run: flutter build apk --release --target-platform android-arm64
