@@ -305,6 +305,13 @@ class AuthService {
 
       return result;
     } on DioException catch (e) {
+      // A dica de área errada só serve estruturada: virando `Exception` de
+      // texto, `data.portals` se perde e a tela volta a dizer só "sem acesso".
+      final apiError = ApiException.from(e);
+      if (apiError.isWrongPortal) {
+        throw apiError;
+      }
+
       final message = e.response?.data is Map
           ? e.response?.data['message']?.toString()
           : null;
