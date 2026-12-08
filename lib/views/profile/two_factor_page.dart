@@ -187,9 +187,7 @@ class _TwoFactorPageState extends State<TwoFactorPage> {
 
     final codes = data['recovery_codes'];
 
-    return codes is List
-        ? codes.map((code) => code.toString()).toList()
-        : null;
+    return codes is List ? codes.map((code) => code.toString()).toList() : null;
   }
 
   Future<void> _copy(String value, String confirmation) async {

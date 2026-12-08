@@ -22,7 +22,10 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    if (find.byKey(const Key('login_hub_portal_usuario')).evaluate().isNotEmpty) {
+    if (find
+        .byKey(const Key('login_hub_portal_usuario'))
+        .evaluate()
+        .isNotEmpty) {
       await tester.tap(find.byKey(const Key('login_hub_portal_usuario')));
       await tester.pumpAndSettle();
     }

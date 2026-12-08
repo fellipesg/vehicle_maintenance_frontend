@@ -230,7 +230,8 @@ String? _messageFromStatus(int? status) {
     403 => 'Você não tem permissão para fazer isso.',
     404 => 'Registro não encontrado.',
     413 => 'Arquivo muito grande. Envie um arquivo menor.',
-    429 => 'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
+    429 =>
+      'Muitas tentativas em pouco tempo. Aguarde um instante e tente de novo.',
     _ => null,
   };
 }

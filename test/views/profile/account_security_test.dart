@@ -150,7 +150,6 @@ class _FakeApiService extends ApiService {
       },
     }, '/two-factor/recovery-codes');
   }
-
 }
 
 /// O AuthService real faz GET /me pelo Dio; aqui o estado do usuário é direto.
