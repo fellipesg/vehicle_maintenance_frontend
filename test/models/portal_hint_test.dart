@@ -18,8 +18,8 @@ void main() {
     });
 
     test('falls back to the slug when the label is missing or null', () {
-      expect(PortalHint.fromJson(const {'portal': 'lojista'})!.label,
-          'lojista');
+      expect(
+          PortalHint.fromJson(const {'portal': 'lojista'})!.label, 'lojista');
       expect(
         PortalHint.fromJson(const {'portal': 'lojista', 'label': null})!.label,
         'lojista',

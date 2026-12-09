@@ -233,7 +233,9 @@ void main() {
       final exception = ApiException.from(dioError(
         statusCode: 422,
         body: const {
-          'errors': {'email': ['O campo e-mail é obrigatório.']},
+          'errors': {
+            'email': ['O campo e-mail é obrigatório.']
+          },
         },
       ));
 
