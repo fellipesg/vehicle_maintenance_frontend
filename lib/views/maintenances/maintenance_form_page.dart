@@ -6,6 +6,7 @@ import '../../models/maintenance.dart';
 import '../../models/maintenance_item.dart';
 import '../../models/workshop.dart';
 import '../../models/warranty_template.dart';
+import '../../models/workshop_review_status.dart';
 import '../../services/api_error.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
@@ -452,8 +453,66 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
     );
   }
 
+  /// A tela que a oficina em análise vê no lugar do formulário.
+  Widget _buildBlockedByReview(WorkshopReviewStatus review) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: Text('Nova $_entityLabel')),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              key: const Key('maintenance_form_blocked_by_review'),
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  review == WorkshopReviewStatus.rejected
+                      ? Icons.report_outlined
+                      : Icons.hourglass_top_outlined,
+                  size: 56,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  review.noticeTitle,
+                  style: theme.textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  review.noticeMessage,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('Voltar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // A guarda fica aqui, e não em cada botão que abre esta tela: são cinco
+    // caminhos até ela (detalhe do veículo, lista de manutenções, busca por
+    // chassi, edição a partir do detalhe da OS) e um novo nasceria sem o
+    // aviso. Oficina em análise ou recusada não grava nada — a API recusa com
+    // 403 —, então ela vê a explicação em vez do formulário.
+    final auth = context.watch<AuthService>();
+    if (auth.workshopWritesBlocked) {
+      return _buildBlockedByReview(auth.workshopReview);
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.maintenance != null
