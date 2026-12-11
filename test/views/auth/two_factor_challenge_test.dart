@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vehicle_maintenance/models/login_portal.dart';
 import 'package:vehicle_maintenance/models/login_result.dart';
 import 'package:vehicle_maintenance/repositories/vehicle_repository.dart';
@@ -14,6 +17,7 @@ import 'package:vehicle_maintenance/services/auth_token_storage.dart';
 import 'package:vehicle_maintenance/services/fcm_service.dart';
 import 'package:vehicle_maintenance/services/notification_inbox.dart';
 import 'package:vehicle_maintenance/services/workshop_records_inbox.dart';
+import 'package:vehicle_maintenance/views/auth/login_hub_page.dart';
 import 'package:vehicle_maintenance/views/auth/login_page.dart';
 import 'package:vehicle_maintenance/views/auth/two_factor_challenge_page.dart';
 import 'package:vehicle_maintenance/views/home_page.dart';
@@ -142,6 +146,70 @@ Future<void> _pumpChallenge(
   );
 }
 
+/// Responde ao `/two-factor/challenge` no nível do adapter, para o erro passar
+/// pelo caminho real: Dio → `ApiException.from` → AuthService → tela.
+class _ChallengeAdapter implements HttpClientAdapter {
+  _ChallengeAdapter(this.statusCode, this.body);
+
+  final int statusCode;
+  final Map<String, dynamic> body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      statusCode,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// AuthService de verdade, com o backend respondendo [statusCode] e [body].
+AuthService _realAuthService(int statusCode, Map<String, dynamic> body) {
+  final api = ApiService(baseUrl: 'http://test/api/v1');
+  api.dio.httpClientAdapter = _ChallengeAdapter(statusCode, body);
+
+  return AuthService(
+    api,
+    tokenStorage: _FakeTokenStorage(),
+    fcmService: _FakeFcmService(),
+  );
+}
+
+/// Abre o desafio por cima de uma tela de login, como faz a LoginPage.
+Future<void> _pumpChallengeOverLogin(
+  WidgetTester tester,
+  AuthService authService,
+) async {
+  await tester.pumpWidget(
+    _app(
+      home: const Scaffold(body: Text('tela de login')),
+      authService: authService,
+    ),
+  );
+  tester.state<NavigatorState>(find.byType(Navigator)).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              const TwoFactorChallengePage(challengeToken: 'challenge-abc'),
+        ),
+      );
+  await tester.pumpAndSettle();
+}
+
+const _expiredBody = {
+  'success': false,
+  'message': 'Invalid or expired challenge token.',
+};
+
 final _confirmButton = find.widgetWithText(ElevatedButton, 'Confirmar');
 final _toggleToRecovery = find.text('Usar código de recuperação');
 
@@ -247,6 +315,22 @@ void main() {
       expect(find.text('Sem conexão com o servidor.'), findsOneWidget);
     });
 
+    testWidgets('erro fora da API não mostra detalhe técnico', (tester) async {
+      final authService = _ChallengeAuthService(
+        onChallenge: () async => throw Exception('PlatformException(keystore)'),
+      );
+      await _pumpChallenge(tester, authService);
+
+      await tester.enterText(find.byType(TextFormField), '123456');
+      await _submit(tester);
+
+      expect(
+        find.text('Não foi possível verificar o código. Tente novamente.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PlatformException'), findsNothing);
+    });
+
     testWidgets('enquanto verifica, os botões ficam travados', (tester) async {
       final pending = Completer<bool>();
       final authService =
@@ -337,6 +421,66 @@ void main() {
 
       expect(authService.challenges.single.code, '654321');
       expect(authService.challenges.single.recoveryCode, isNull);
+    });
+  });
+
+  group('TwoFactorChallengePage com a resposta real do backend', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets('código errado (422) mostra a mensagem em português e fica',
+        (tester) async {
+      await _pumpChallengeOverLogin(
+        tester,
+        _realAuthService(422, {
+          'success': false,
+          'message': 'Invalid authentication code.',
+        }),
+      );
+
+      await tester.enterText(find.byType(TextFormField), '000000');
+      await _submit(tester);
+
+      expect(
+        find.text('Código inválido ou expirado. Tente novamente.'),
+        findsOneWidget,
+      );
+      expect(find.byType(TwoFactorChallengePage), findsOneWidget);
+    });
+
+    testWidgets('token do desafio expirado avisa e volta para o login',
+        (tester) async {
+      await _pumpChallengeOverLogin(
+          tester, _realAuthService(422, _expiredBody));
+
+      await tester.enterText(find.byType(TextFormField), '123456');
+      await _submit(tester);
+
+      expect(
+        find.text(
+          'A verificação expirou. Entre de novo para receber um novo desafio.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Código inválido ou expirado. Tente novamente.'),
+          findsNothing);
+      expect(find.byType(TwoFactorChallengePage), findsNothing);
+      expect(find.text('tela de login'), findsOneWidget);
+    });
+
+    testWidgets('token expirado sem rota embaixo (OAuth) abre o hub de login',
+        (tester) async {
+      await tester.pumpWidget(
+        _app(
+          home: const TwoFactorChallengePage(challengeToken: 'challenge-abc'),
+          authService: _realAuthService(422, _expiredBody),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextFormField), '123456');
+      await _submit(tester);
+
+      expect(find.byType(TwoFactorChallengePage), findsNothing);
+      expect(find.byType(LoginHubPage), findsOneWidget);
     });
   });
 

@@ -58,6 +58,14 @@ class _MemoryTokenStorage implements AuthTokenStorage {
   Future<void> writeToken(String value) async => token = value;
 }
 
+/// Armazenamento seguro que falha ao gravar, como no erro de keystore de alguns
+/// aparelhos Android.
+class _FailingTokenStorage extends _MemoryTokenStorage {
+  @override
+  Future<void> writeToken(String value) async =>
+      throw Exception('PlatformException(keystore)');
+}
+
 class _FakeFcmService extends Fake implements FcmService {
   @override
   Future<void> removeToken() async {}
@@ -174,6 +182,35 @@ void main() {
         ),
       );
       expect(tokenStorage.token, isNull);
+    });
+
+    test('falha fora da API vira ApiException em português, sem o detalhe',
+        () async {
+      final apiService = ApiService(baseUrl: 'http://test/api/v1');
+      apiService.dio.httpClientAdapter = adapter;
+      final failing = AuthService(
+        apiService,
+        tokenStorage: _FailingTokenStorage(),
+        fcmService: _FakeFcmService(),
+      );
+
+      await expectLater(
+        failing.completeTwoFactorChallenge(
+          challengeToken: 'challenge-abc',
+          code: '123456',
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having(
+                (e) => e.message,
+                'message',
+                'Não foi possível concluir a verificação em duas etapas. '
+                    'Tente novamente.',
+              )
+              .having((e) => e.message, 'sem detalhe técnico',
+                  isNot(contains('PlatformException'))),
+        ),
+      );
     });
 
     test('resposta 200 sem token devolve false e não autentica', () async {

@@ -219,8 +219,12 @@ class AuthService {
       return result is LoginSuccess;
     } on DioException catch (e) {
       throw ApiException.from(e, fallback: 'Código de verificação inválido');
-    } catch (e) {
-      throw Exception('Erro ao verificar autenticação em duas etapas: $e');
+    } catch (_) {
+      // Fora da API (ex.: o armazenamento seguro falhou ao gravar o token): o
+      // detalhe técnico não ajuda quem está no celular.
+      throw const ApiException(
+        'Não foi possível concluir a verificação em duas etapas. Tente novamente.',
+      );
     }
   }
 
