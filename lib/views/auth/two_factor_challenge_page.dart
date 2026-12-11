@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../services/api_error.dart';
 import '../../services/auth_service.dart';
 import '../home_page.dart';
+import 'login_hub_page.dart';
 
 class TwoFactorChallengePage extends StatefulWidget {
   const TwoFactorChallengePage({
@@ -69,10 +71,20 @@ class _TwoFactorChallengePageState extends State<TwoFactorChallengePage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_friendlyError(e)),
+            content: Text(
+              _isExpiredChallenge(e)
+                  ? 'A verificação expirou. Entre de novo para receber um novo desafio.'
+                  : _friendlyError(e),
+            ),
             backgroundColor: Colors.red,
           ),
         );
+
+        // Com o token do desafio vencido nenhum código passa: tentar de novo aqui
+        // não adianta, a pessoa precisa refazer o login.
+        if (_isExpiredChallenge(e)) {
+          _backToLogin();
+        }
       }
     } finally {
       if (mounted) {
@@ -83,14 +95,36 @@ class _TwoFactorChallengePageState extends State<TwoFactorChallengePage> {
     }
   }
 
+  /// 422 que o backend devolve quando o `challenge_token` não está mais no
+  /// cache (expirou ou já foi usado). O texto é a única pista: não há `error_code`.
+  bool _isExpiredChallenge(Object e) =>
+      e is ApiException &&
+      e.isValidation &&
+      e.message.toLowerCase().contains('challenge token');
+
   String _friendlyError(Object e) {
-    final raw = e.toString().replaceFirst('Exception: ', '');
-    if (raw.contains('Invalid authentication code') ||
-        raw.contains('Invalid') ||
-        raw.contains('422')) {
+    if (e is! ApiException) {
+      return 'Não foi possível verificar o código. Tente novamente.';
+    }
+    if (e.isValidation) {
       return 'Código inválido ou expirado. Tente novamente.';
     }
-    return raw;
+    return e.message;
+  }
+
+  /// Volta ao login que abriu o desafio. Pelo OAuth o desafio substitui a pilha
+  /// inteira, então sem rota embaixo abre o hub de login.
+  void _backToLogin() {
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginHubPage()),
+      (route) => false,
+    );
   }
 
   @override
