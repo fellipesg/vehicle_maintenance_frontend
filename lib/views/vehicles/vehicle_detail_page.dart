@@ -111,7 +111,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     try {
       final apiService = Provider.of<ApiService>(context, listen: false);
@@ -119,6 +119,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
 
       if (mounted) {
         await context.read<VehicleRepository>().invalidate();
+        if (!mounted) return;
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

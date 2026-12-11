@@ -290,6 +290,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
         });
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Erro ao selecionar arquivos: $e'),
@@ -367,6 +368,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
       if (widget.maintenance != null) {
         // For update, convert FormData to regular map
         if (_serviceCategory == null) {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Por favor, selecione uma categoria de serviço'),
