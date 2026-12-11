@@ -117,8 +117,8 @@ Widget buildProfileTestApp(AuthService authService) {
         create: (_) => WorkshopRecordsInbox(apiService),
       ),
     ],
-    child: MaterialApp(
-      home: const HomePage(),
+    child: const MaterialApp(
+      home: HomePage(),
     ),
   );
 }

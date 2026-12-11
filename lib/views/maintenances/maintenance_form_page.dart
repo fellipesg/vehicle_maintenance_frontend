@@ -530,7 +530,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 DropdownButtonFormField<String>(
-                  value: _maintenanceType,
+                  initialValue: _maintenanceType,
                   decoration: const InputDecoration(
                     labelText: 'Tipo de Manutenção *',
                     prefixIcon: Icon(Icons.build),
@@ -587,7 +587,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: _serviceCategory,
+                  initialValue: _serviceCategory,
                   decoration: const InputDecoration(
                     labelText: 'Categoria de Serviço',
                     prefixIcon: Icon(Icons.category),
@@ -613,7 +613,7 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
                       child: LinearProgressIndicator(),
                     ),
                   DropdownButtonFormField<int?>(
-                    value: _generalWarrantyTemplateId,
+                    initialValue: _generalWarrantyTemplateId,
                     decoration: const InputDecoration(
                       labelText: 'Garantia geral da OS',
                       prefixIcon: Icon(Icons.verified_user),

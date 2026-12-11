@@ -176,7 +176,7 @@ class _MaintenanceItemFormDialogState extends State<MaintenanceItemFormDialog> {
               if (widget.showWarrantyTemplates) ...[
                 const SizedBox(height: 16),
                 DropdownButtonFormField<int?>(
-                  value: _selectedWarrantyTemplateId,
+                  initialValue: _selectedWarrantyTemplateId,
                   decoration: const InputDecoration(
                     labelText: 'Garantia do item',
                     border: OutlineInputBorder(),
