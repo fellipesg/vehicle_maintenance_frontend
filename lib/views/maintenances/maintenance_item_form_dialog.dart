@@ -39,7 +39,14 @@ class _MaintenanceItemFormDialogState extends State<MaintenanceItemFormDialog> {
       _quantityController.text = widget.item!.quantity.toString();
       _unitPriceController.text = widget.item!.unitPrice.toStringAsFixed(2);
       _partNumberController.text = widget.item!.partNumber ?? '';
-      _selectedWarrantyTemplateId = widget.item!.warrantyTemplateId;
+      // O dropdown exige que o valor esteja entre os itens: um template
+      // desativado depois de usado não volta na lista, e aí fica sem garantia.
+      // Sem o dropdown na tela o id fica como veio.
+      final templateId = widget.item!.warrantyTemplateId;
+      final offered = widget.itemWarrantyTemplates
+          .any((template) => template.id == templateId);
+      _selectedWarrantyTemplateId =
+          widget.showWarrantyTemplates && !offered ? null : templateId;
     } else {
       _quantityController.text = '1';
       _unitPriceController.text = '0.00';

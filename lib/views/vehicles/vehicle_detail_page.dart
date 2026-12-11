@@ -132,7 +132,10 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao excluir veículo: $e'),
+            content: Text(
+              apiErrorMessage(e,
+                  fallback: 'Não foi possível excluir o veículo.'),
+            ),
             backgroundColor: Colors.red,
           ),
         );

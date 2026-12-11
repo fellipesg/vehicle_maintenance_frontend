@@ -292,8 +292,9 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erro ao selecionar arquivos: $e'),
+        const SnackBar(
+          // Erro de plataforma, não da API: o texto cru não diz nada a quem usa.
+          content: Text('Não foi possível selecionar os arquivos.'),
           backgroundColor: Colors.red,
         ),
       );
@@ -354,14 +355,16 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
 
       final formData = FormData.fromMap(formDataMap);
 
-      // Add invoice files
-      for (var filePath in _invoiceFiles) {
-        formData.files.add(
-          MapEntry(
-            'invoices[]',
-            await MultipartFile.fromFile(filePath),
-          ),
-        );
+      // Só o cadastro manda as notas no FormData; a edição anexa depois do PUT.
+      if (widget.maintenance == null) {
+        for (var filePath in _invoiceFiles) {
+          formData.files.add(
+            MapEntry(
+              'invoices[]',
+              await MultipartFile.fromFile(filePath),
+            ),
+          );
+        }
       }
 
       Response response;
@@ -395,11 +398,26 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
           'service_category': _serviceCategory!,
           'is_manufacturer_required': _isManufacturerRequired,
           'items': _items.map((item) => item.toJson()).toList(),
+          // Só quando escolhida: o dropdown abre vazio na edição, e mandar
+          // `null` apagaria a garantia geral que a OS já tem.
+          if (_isWorkshopPortal && _generalWarrantyTemplateId != null)
+            'general_warranty_template_id': _generalWarrantyTemplateId,
         };
         response = await apiService.updateMaintenance(
           widget.maintenance!.id.toString(),
           updateData,
         );
+
+        // O PUT vai em JSON e não leva arquivo: as notas escolhidas na edição
+        // entram pelo mesmo endpoint do "anexar nota" do detalhe.
+        if (response.data['success'] == true) {
+          for (final filePath in _invoiceFiles) {
+            await apiService.uploadInvoice(
+              maintenanceId: widget.maintenance!.id!,
+              filePath: filePath,
+            );
+          }
+        }
       } else {
         response = await apiService.createMaintenance(formData);
       }
