@@ -339,7 +339,7 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
           ],
         ),
       );
-      if (registerChange != true) {
+      if (registerChange != true || !mounted) {
         return;
       }
     }
@@ -414,6 +414,7 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
 
       if (response.data['success'] == true && mounted) {
         await context.read<VehicleRepository>().invalidate();
+        if (!mounted) return;
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

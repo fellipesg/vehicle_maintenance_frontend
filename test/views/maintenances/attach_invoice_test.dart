@@ -29,9 +29,8 @@ class _FakeFcmService extends Fake implements FcmService {
 }
 
 class _FakeAuthService extends AuthService {
-  _FakeAuthService(ApiService api, this.userData)
+  _FakeAuthService(super.api, this.userData)
       : super(
-          api,
           tokenStorage: _FakeTokenStorage(),
           fcmService: _FakeFcmService(),
         );

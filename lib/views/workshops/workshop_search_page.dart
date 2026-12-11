@@ -196,7 +196,7 @@ class _WorkshopSearchPageState extends State<WorkshopSearchPage> {
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => WorkshopFormPage(),
+        builder: (context) => const WorkshopFormPage(),
       ),
     );
 

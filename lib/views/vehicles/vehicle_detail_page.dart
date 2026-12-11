@@ -111,7 +111,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     try {
       final apiService = Provider.of<ApiService>(context, listen: false);
@@ -119,6 +119,7 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
 
       if (mounted) {
         await context.read<VehicleRepository>().invalidate();
+        if (!mounted) return;
         Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -131,7 +132,10 @@ class _VehicleDetailPageState extends State<VehicleDetailPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erro ao excluir veículo: $e'),
+            content: Text(
+              apiErrorMessage(e,
+                  fallback: 'Não foi possível excluir o veículo.'),
+            ),
             backgroundColor: Colors.red,
           ),
         );
