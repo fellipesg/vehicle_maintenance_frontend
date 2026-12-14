@@ -61,10 +61,10 @@ jobs:
       - name: Provide Firebase options placeholder
         run: cp lib/firebase_options.dart.example lib/firebase_options.dart
 
-      # Erros e warnings derrubam o job; infos (prefer_const_*, etc.) por enquanto não.
-      # Quando as infos forem zeradas, tire o --no-fatal-infos.
+      # Qualquer issue derruba o job, inclusive infos: é nelas que aparecem
+      # use_build_context_synchronously e APIs depreciadas.
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
   format:
     name: Format

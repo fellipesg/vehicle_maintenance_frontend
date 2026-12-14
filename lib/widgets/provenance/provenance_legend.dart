@@ -10,7 +10,7 @@ class ProvenanceLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        ProvenanceMarker(
+        const ProvenanceMarker(
           isVerified: true,
           workshopName: 'OF',
           size: ProvenanceMarkerSize.sm,
@@ -23,7 +23,7 @@ class ProvenanceLegend extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 16),
-        ProvenanceMarker(
+        const ProvenanceMarker(
           isVerified: false,
           authorName: 'PR',
           size: ProvenanceMarkerSize.sm,

@@ -65,7 +65,7 @@ class ProvenanceMarker extends StatelessWidget {
       key: const Key('provenance_marker_verified'),
       width: _dimension,
       height: _dimension,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         shape: BoxShape.circle,
         color: ProvenanceTheme.verifiedInk,
         boxShadow: [
@@ -156,7 +156,7 @@ class _DeclaredRingPainter extends CustomPainter {
 
     for (var i = 0; i < dashCount; i++) {
       final startAngle = (i / dashCount) * twoPi;
-      final sweep = (twoPi / dashCount) * 0.42;
+      const sweep = (twoPi / dashCount) * 0.42;
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
         startAngle,

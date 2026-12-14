@@ -61,10 +61,10 @@ class LoginHubPage extends StatelessWidget {
                     ),
                   );
                 },
-                child: Text.rich(
+                child: const Text.rich(
                   TextSpan(
-                    style: const TextStyle(color: Colors.white70),
-                    children: const [
+                    style: TextStyle(color: Colors.white70),
+                    children: [
                       TextSpan(text: 'Não tem conta? '),
                       TextSpan(
                         text: 'Cadastre-se',

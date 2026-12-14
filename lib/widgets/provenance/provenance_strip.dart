@@ -227,7 +227,7 @@ class _ProvenanceDotPainter extends CustomPainter {
     const twoPi = 3.141592653589793 * 2;
     for (var i = 0; i < dashCount; i++) {
       final startAngle = (i / dashCount) * twoPi;
-      final sweep = (twoPi / dashCount) * 0.45;
+      const sweep = (twoPi / dashCount) * 0.45;
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius - 1),
         startAngle,

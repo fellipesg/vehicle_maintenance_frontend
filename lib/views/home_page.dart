@@ -282,7 +282,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                             builder: (_) => const VehicleFormPage(),
                           ),
                         );
-                        if (result == true) {
+                        if (result == true && context.mounted) {
                           await context.read<VehicleRepository>().invalidate();
                         }
                       },
@@ -393,7 +393,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                             ),
                           ),
                         );
-                        if (result == true) {
+                        if (result == true && context.mounted) {
                           await context.read<VehicleRepository>().invalidate();
                         }
                       },
@@ -414,7 +414,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                     builder: (_) => const VehicleFormPage(),
                   ),
                 );
-                if (result == true) {
+                if (result == true && context.mounted) {
                   await context.read<VehicleRepository>().invalidate();
                 }
               },
