@@ -11,6 +11,7 @@ import '../../repositories/vehicle_repository.dart';
 import '../../services/api_error.dart';
 import '../../services/api_service.dart';
 import '../../services/meta_app_events.dart';
+import '../../widgets/store_under_review_notice.dart';
 import '../../widgets/vehicle_cover_avatar.dart';
 import '../../widgets/catalog_autocomplete.dart';
 import '../../widgets/cover_framing.dart';
@@ -354,6 +355,8 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
       return;
     }
 
+    ApiException? failure;
+
     setState(() {
       _isLoading = true;
     });
@@ -432,14 +435,7 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
         throw Exception(response.data['message'] ?? 'Erro ao salvar veículo');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(apiErrorMessage(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      failure = ApiException.from(e);
     } finally {
       if (mounted) {
         setState(() {
@@ -447,6 +443,24 @@ class _VehicleFormPageState extends State<VehicleFormPage> {
         });
       }
     }
+
+    // Depois do finally, como no formulário de manutenção: o diálogo espera o
+    // lojista fechar, e o botão não pode ficar girando atrás dele.
+    if (failure == null || !mounted) {
+      return;
+    }
+
+    if (failure.isStoreUnderReview) {
+      await showStoreUnderReviewNotice(context);
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(failure.message),
+        backgroundColor: Colors.red,
+      ),
+    );
   }
 
   Future<void> _pickAndReadCrlv() async {

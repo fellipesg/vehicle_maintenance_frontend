@@ -179,6 +179,75 @@ void main() {
     });
   });
 
+  group('ApiException.from on a store still under review', () {
+    test('translates the EnsureGarageApproved 403 and flags the state', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Your store is still under review. '
+              'You cannot create or change records yet.',
+        },
+      ));
+
+      expect(exception.isStoreUnderReview, isTrue);
+      expect(exception.isWorkshopUnderReview, isFalse);
+      expect(exception.statusCode, 403);
+      expect(exception.message, storeUnderReviewMessage);
+      expect(exception.message, isNot(contains('under review')));
+    });
+
+    test('keeps the workshop wording for the workshop gate', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Your workshop is still under review. '
+              'You cannot create or change records yet.',
+        },
+      ));
+
+      expect(exception.isStoreUnderReview, isFalse);
+      expect(exception.message, isNot(storeUnderReviewMessage));
+    });
+
+    test('does not flag the state on a 403 from another rule', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Este veículo pertence a outra loja.',
+        },
+      ));
+
+      expect(exception.isStoreUnderReview, isFalse);
+      expect(exception.message, 'Este veículo pertence a outra loja.');
+    });
+
+    test('does not flag the state on a bare 403', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {'success': false},
+      ));
+
+      expect(exception.isStoreUnderReview, isFalse);
+      expect(exception.message, 'Você não tem permissão para fazer isso.');
+    });
+
+    test('needs the 403: the same sentence on another status is not the gate',
+        () {
+      final exception = ApiException.from(dioError(
+        statusCode: 409,
+        body: const {
+          'success': false,
+          'message': 'Your store is still under review.',
+        },
+      ));
+
+      expect(exception.isStoreUnderReview, isFalse);
+    });
+  });
+
   group('ApiException.from on the wrong-portal 403', () {
     test('reads error_code and the areas the e-mail opens', () {
       final exception = ApiException.from(dioError(
