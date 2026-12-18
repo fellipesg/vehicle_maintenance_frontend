@@ -175,6 +175,32 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
+  testWidgets('rejected workshop is told the answer, not asked to wait',
+      (tester) async {
+    // Usuário gravado sem `workshop_status` (app desatualizado ou recusa
+    // depois do último /me): o formulário abre e só o 403 conta a recusa.
+    final api = _UnderReviewApiService(
+      writeError: writeDenied(const {
+        'success': false,
+        'message': 'O cadastro da sua oficina foi recusado. Fale com a '
+            'equipe pelo site para entender o motivo.',
+        'error_code': 'WORKSHOP_REJECTED',
+      }),
+    );
+
+    await pumpForm(tester, api);
+    await tapSave(tester);
+
+    expect(find.byKey(const Key('workshop_rejected_notice')), findsOneWidget);
+    expect(
+      find.byKey(const Key('workshop_under_review_notice')),
+      findsNothing,
+    );
+    expect(find.text('Cadastro recusado'), findsOneWidget);
+    expect(find.textContaining('quando a equipe aprovar'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   testWidgets('any other 403 keeps the plain error snackbar', (tester) async {
     final api = _UnderReviewApiService(
       writeError: writeDenied(const {

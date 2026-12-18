@@ -13,6 +13,7 @@ class ApiException implements Exception {
     this.statusCode,
     this.fieldErrors = const {},
     this.isWorkshopUnderReview = false,
+    this.isWorkshopRejected = false,
     this.errorCode,
     this.portals = const [],
   });
@@ -27,7 +28,14 @@ class ApiException implements Exception {
   /// em vez de só mostrar o erro.
   final bool isWorkshopUnderReview;
 
-  /// `error_code` do corpo, quando o backend manda um. Hoje só `WRONG_PORTAL`.
+  /// `true` no 403 do mesmo `EnsureWorkshopApproved` quando a equipe já
+  /// **recusou** o cadastro (`error_code: WORKSHOP_REJECTED`). O portão é o
+  /// mesmo do [isWorkshopUnderReview], mas dizer "em análise" aqui seria
+  /// mentira: não há espera, há uma resposta. Os dois nunca vêm `true` juntos.
+  final bool isWorkshopRejected;
+
+  /// `error_code` do corpo, quando o backend manda um: `WRONG_PORTAL` no
+  /// login, `WORKSHOP_PENDING` e `WORKSHOP_REJECTED` no portão da oficina.
   final String? errorCode;
 
   /// Áreas que o e-mail tentado abre de verdade (`data.portals` do 403
@@ -88,14 +96,36 @@ const String workshopUnderReviewMessage =
     'Sua oficina ainda está em análise. Você poderá registrar OS e cadastrar '
     'veículos quando a equipe aprovar o cadastro.';
 
+/// Oficina cujo cadastro a equipe recusou. O backend manda uma frase própria
+/// em pt-BR, mas o texto fica aqui para o diálogo falar a mesma língua de
+/// `WorkshopReviewStatus.rejected` ("Minha oficina" na web).
+const String workshopRejectedMessage =
+    'O cadastro desta oficina foi recusado. Você não pode registrar OS nem '
+    'cadastrar veículos. Fale com a equipe pelo site para entender o motivo.';
+
+const String _workshopPendingCode = 'WORKSHOP_PENDING';
+const String _workshopRejectedCode = 'WORKSHOP_REJECTED';
+
 ApiException _fromDio(DioException error, {String? fallback}) {
   final status = error.response?.statusCode;
+  final data = error.response?.data;
+  final errorCode = _errorCodeFrom(data);
 
-  if (_isWorkshopUnderReview(status, error.response?.data)) {
+  if (status == 403 && errorCode == _workshopRejectedCode) {
     return const ApiException(
+      workshopRejectedMessage,
+      statusCode: 403,
+      isWorkshopRejected: true,
+      errorCode: _workshopRejectedCode,
+    );
+  }
+
+  if (_isWorkshopUnderReview(status, data, errorCode)) {
+    return ApiException(
       workshopUnderReviewMessage,
       statusCode: 403,
       isWorkshopUnderReview: true,
+      errorCode: errorCode,
     );
   }
 
@@ -111,7 +141,7 @@ ApiException _fromDio(DioException error, {String? fallback}) {
     message,
     statusCode: status,
     fieldErrors: fieldErrors,
-    errorCode: _errorCodeFrom(error.response?.data),
+    errorCode: errorCode,
     portals: _portalsFrom(error.response?.data),
   );
 }
@@ -136,10 +166,21 @@ List<PortalHint> _portalsFrom(dynamic data) {
   return payload is Map ? PortalHint.listFrom(payload['portals']) : const [];
 }
 
-/// Compara pela frase do middleware, e não só pelo 403: o mesmo status cobre
-/// "Você não tem permissão para fazer isso", que não é espera de aprovação.
-bool _isWorkshopUnderReview(int? status, dynamic data) {
-  if (status != 403 || data is! Map) {
+/// O `error_code` decide quando vem. A frase do middleware fica só de reserva,
+/// para backend anterior ao código — e só quando não veio código nenhum, para
+/// um `WORKSHOP_REJECTED` (ou código que esta versão não conhece) nunca virar
+/// "em análise". Não basta o 403: o mesmo status cobre "Você não tem
+/// permissão para fazer isso", que não é espera de aprovação.
+bool _isWorkshopUnderReview(int? status, dynamic data, String? errorCode) {
+  if (status != 403) {
+    return false;
+  }
+
+  if (errorCode != null) {
+    return errorCode == _workshopPendingCode;
+  }
+
+  if (data is! Map) {
     return false;
   }
 
