@@ -17,13 +17,20 @@ class UserAvatar extends StatelessWidget {
     final url = avatarUrl?.trim();
 
     if (url != null && url.isNotEmpty) {
-      return ClipOval(
-        child: Image.network(
-          url,
-          width: radius * 2,
-          height: radius * 2,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _initialsAvatar(context),
+      // O Center afrouxa a largura imposta pelo pai (ex.: Column com stretch),
+      // que esticaria a foto e transformaria o círculo em elipse. Os fatores 1
+      // evitam que ele ocupe mais espaço que o próprio avatar.
+      return Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: ClipOval(
+          child: Image.network(
+            url,
+            width: radius * 2,
+            height: radius * 2,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _initialsAvatar(context),
+          ),
         ),
       );
     }
