@@ -54,11 +54,11 @@ class TestAuthService extends AuthService {
 }
 
 class DeletingAuthService extends TestAuthService {
-  bool deleted = false;
+  String? deletedWithPassword;
 
   @override
-  Future<void> deleteAccount() async {
-    deleted = true;
+  Future<void> deleteAccount({required String currentPassword}) async {
+    deletedWithPassword = currentPassword;
   }
 }
 
@@ -213,10 +213,14 @@ void main() {
       await scrollSettingsTo(tester, find.text('Excluir conta'));
       await tester.tap(find.text('Excluir conta'));
       await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('delete_account_password_field')),
+        'minha-senha',
+      );
       await tester.tap(find.widgetWithText(TextButton, 'Excluir conta'));
       await tester.pumpAndSettle();
 
-      expect(authService.deleted, isTrue);
+      expect(authService.deletedWithPassword, 'minha-senha');
       expect(find.byType(LoginHubPage), findsOneWidget);
       expect(find.text('Como você deseja entrar?'), findsOneWidget);
     });

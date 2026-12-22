@@ -26,8 +26,14 @@ class FakeAuthTokenStorage implements AuthTokenStorage {
 }
 
 class FakeFcmService extends Fake implements FcmService {
+  bool removed = false;
+  bool forgotten = false;
+
   @override
-  Future<void> removeToken() async {}
+  Future<void> removeToken() async => removed = true;
+
+  @override
+  Future<void> forgetToken() async => forgotten = true;
 
   @override
   Future<void> registerTokenAfterAuth() async {}
@@ -50,15 +56,17 @@ void main() {
     late FakeAuthTokenStorage tokenStorage;
     late ApiService apiService;
     late AuthService authService;
+    late FakeFcmService fcmService;
 
     setUp(() {
+      fcmService = FakeFcmService();
       SharedPreferences.setMockInitialValues({});
       tokenStorage = FakeAuthTokenStorage();
       apiService = ApiService(baseUrl: 'http://localhost:8000/api/v1');
       authService = AuthService(
         apiService,
         tokenStorage: tokenStorage,
-        fcmService: FakeFcmService(),
+        fcmService: fcmService,
       );
     });
 
@@ -115,11 +123,13 @@ void main() {
     test('deleteAccount on success clears token and user', () async {
       await authService.saveToken('secret-token');
       await authService.saveUser({'id': 1, 'name': 'Test User'});
+      Object? sentBody;
 
       apiService.dio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (options, handler) {
             if (options.path == '/me' && options.method == 'DELETE') {
+              sentBody = options.data;
               handler.resolve(
                 Response(
                   requestOptions: options,
@@ -137,8 +147,10 @@ void main() {
         ),
       );
 
-      await authService.deleteAccount();
+      await authService.deleteAccount(currentPassword: 'minha-senha');
 
+      expect(sentBody, {'current_password': 'minha-senha'});
+      expect(fcmService.forgotten, isTrue);
       expect(tokenStorage.token, isNull);
       expect(authService.token, isNull);
       expect(authService.user, isNull);
@@ -178,7 +190,14 @@ void main() {
         ),
       );
 
-      await expectLater(authService.deleteAccount(), throwsA(isA<Exception>()));
+      await expectLater(
+        authService.deleteAccount(currentPassword: 'chute'),
+        throwsA(isA<Exception>()),
+      );
+
+      // Quem errou a senha continua com a conta, e com as notificações.
+      expect(fcmService.removed, isFalse);
+      expect(fcmService.forgotten, isFalse);
 
       expect(tokenStorage.token, 'secret-token');
       expect(authService.token, 'secret-token');

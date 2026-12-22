@@ -420,24 +420,26 @@ class AuthService {
     }
   }
 
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount({required String currentPassword}) async {
     try {
-      await _fcmService?.removeToken();
-    } catch (_) {
-      // Account deletion must proceed even if push token cleanup fails.
-    }
-
-    try {
-      final response = await _apiService.deleteAccount();
-      if (response.data is Map && response.data['success'] == true) {
-        await _clearLocalSession();
-        return;
+      final response =
+          await _apiService.deleteAccount(currentPassword: currentPassword);
+      if (response.data is! Map || response.data['success'] != true) {
+        throw Exception('Não foi possível excluir a conta');
       }
-
-      throw Exception('Não foi possível excluir a conta');
     } on DioException catch (e) {
       throw ApiException.from(e, fallback: 'Não foi possível excluir a conta');
     }
+
+    // Só depois da confirmação: errar a senha não pode desligar as notificações
+    // de quem continua com a conta. No servidor, o registro já saiu junto.
+    try {
+      await _fcmService?.forgetToken();
+    } catch (_) {
+      // A conta já foi excluída; a limpeza do push não pode virar erro.
+    }
+
+    await _clearLocalSession();
   }
 
   /// Sessão recusada pelo backend (401). Limpa o estado local sem chamar

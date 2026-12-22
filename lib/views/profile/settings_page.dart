@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/api_error.dart';
 import '../../services/auth_service.dart';
@@ -9,18 +10,27 @@ import '../../theme/theme_controller.dart';
 import '../auth/forgot_password_page.dart';
 import '../auth/login_hub_page.dart';
 import 'change_password_page.dart';
+import 'delete_account_dialog.dart';
 import 'two_factor_page.dart';
 
+/// Página que envia por e-mail o link de exclusão, para quem não tem senha.
+final Uri _accountDeletionUrl =
+    Uri.parse('https://revisalog.com.br/excluir-conta');
+
+Future<bool> _openExternally(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.openUrl = _openExternally});
+
+  /// Abre um endereço no navegador. Trocado nos testes.
+  final Future<bool> Function(Uri uri) openUrl;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _isDeletingAccount = false;
-
   /// `null` enquanto carrega ou quando o backend não tem o campo (some a
   /// seção). Dentro, `value` nulo = nunca respondido, mostrado como desligado.
   ({bool supported, bool? value})? _exportPhotos;
@@ -114,64 +124,48 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _handleDeleteAccount(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final outcome = await showDialog<DeleteAccountOutcome>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Excluir conta'),
-        content: const Text(
-          'Isso remove seus dados pessoais e encerra o acesso. '
-          'O histórico de manutenções permanece no chassi do veículo. '
-          'Esta ação não pode ser desfeita.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Excluir conta'),
-          ),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => DeleteAccountDialog(authService: authService),
     );
 
-    if (confirmed != true || !context.mounted) {
+    if (outcome == null || !context.mounted) {
       return;
     }
 
-    setState(() {
-      _isDeletingAccount = true;
-    });
+    switch (outcome) {
+      case DeleteAccountOutcome.deleted:
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginHubPage()),
+          (route) => false,
+        );
+      case DeleteAccountOutcome.emailLink:
+        await _openAccountDeletionSite(context);
+    }
+  }
+
+  Future<void> _openAccountDeletionSite(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
 
     try {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      await authService.deleteAccount();
+      opened = await widget.openUrl(_accountDeletionUrl);
+    } catch (_) {
+      // Sem navegador disponível: o aviso abaixo mostra o endereço.
+    }
 
-      if (!context.mounted) {
-        return;
-      }
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginHubPage()),
-        (route) => false,
-      );
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString().replaceFirst('Exception: ', '')),
-            backgroundColor: Colors.red,
+    if (!opened) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Não foi possível abrir o site. Acesse $_accountDeletionUrl pelo '
+            'navegador.',
           ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isDeletingAccount = false;
-        });
-      }
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -250,18 +244,16 @@ class _SettingsPageState extends State<SettingsPage> {
                       ? null
                       : const Text('Para entrar também com e-mail e senha'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: _isDeletingAccount
-                      ? null
-                      : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => hasPassword
-                                  ? const ChangePasswordPage()
-                                  : ForgotPasswordPage(
-                                      initialEmail: email,
-                                      createsPassword: true,
-                                    ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => hasPassword
+                          ? const ChangePasswordPage()
+                          : ForgotPasswordPage(
+                              initialEmail: email,
+                              createsPassword: true,
                             ),
-                          ),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -277,18 +269,16 @@ class _SettingsPageState extends State<SettingsPage> {
                         : 'Desativada',
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: _isDeletingAccount
-                      ? null
-                      : () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const TwoFactorPage(),
-                            ),
-                          );
-                          if (mounted) {
-                            setState(() {});
-                          }
-                        },
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const TwoFactorPage(),
+                      ),
+                    );
+                    if (mounted) {
+                      setState(() {});
+                    }
+                  },
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -297,8 +287,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     'Sair deste aparelho',
                     style: TextStyle(color: Colors.red),
                   ),
-                  onTap:
-                      _isDeletingAccount ? null : () => _handleLogout(context),
+                  onTap: () => _handleLogout(context),
                 ),
               ],
             ),
@@ -307,13 +296,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const _SectionHeader(title: 'Conta'),
           Card(
             child: ListTile(
-              leading: _isDeletingAccount
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.delete_forever, color: Colors.red),
+              leading: const Icon(Icons.delete_forever, color: Colors.red),
               title: const Text(
                 'Excluir conta',
                 style: TextStyle(color: Colors.red),
@@ -321,9 +304,7 @@ class _SettingsPageState extends State<SettingsPage> {
               subtitle: const Text(
                 'Remove seus dados pessoais deste aplicativo',
               ),
-              onTap: _isDeletingAccount
-                  ? null
-                  : () => _handleDeleteAccount(context),
+              onTap: () => _handleDeleteAccount(context),
             ),
           ),
           const SizedBox(height: 24),

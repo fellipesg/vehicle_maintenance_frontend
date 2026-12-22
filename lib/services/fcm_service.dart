@@ -161,4 +161,11 @@ class FcmService {
       _log('Error removing FCM token: $e');
     }
   }
+
+  /// Esquece o registro local quando o servidor já apagou o dele (exclusão de
+  /// conta). Sem isso, o próximo login neste aparelho pularia o registro.
+  Future<void> forgetToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tokenKey);
+  }
 }
