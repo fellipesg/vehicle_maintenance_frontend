@@ -7,8 +7,10 @@ import 'package:vehicle_maintenance/services/api_service.dart';
 import 'package:vehicle_maintenance/services/auth_service.dart';
 import 'package:vehicle_maintenance/services/auth_token_storage.dart';
 import 'package:vehicle_maintenance/services/fcm_service.dart';
+import 'package:vehicle_maintenance/theme/theme_controller.dart';
 import 'package:vehicle_maintenance/views/auth/forgot_password_page.dart';
 import 'package:vehicle_maintenance/views/profile/change_password_page.dart';
+import 'package:vehicle_maintenance/views/profile/settings_page.dart';
 import 'package:vehicle_maintenance/views/profile/two_factor_page.dart';
 
 class _FakeTokenStorage implements AuthTokenStorage {
@@ -209,6 +211,13 @@ Widget _wrap(Widget child, _FakeApiService api, _FakeAuthService auth) {
   );
 }
 
+Widget _wrapSettings(_FakeApiService api, _FakeAuthService auth) {
+  return ChangeNotifierProvider<ThemeController>(
+    create: (_) => ThemeController(initialMode: ThemeMode.light),
+    child: _wrap(const SettingsPage(), api, auth),
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -387,6 +396,58 @@ void main() {
       // O e-mail da conta já vem preenchido.
       expect(find.text('owner@test.com'), findsOneWidget);
     });
+  });
+
+  group('Criar senha', () {
+    testWidgets('settings offers to create the password of a social account',
+        (tester) async {
+      final api = _FakeApiService();
+      final auth = _FakeAuthService(api)
+        ..userData = {'email': 'owner@test.com', 'has_password': false};
+
+      await tester.pumpWidget(_wrapSettings(api, auth));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alterar senha'), findsNothing);
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_change_password')),
+      );
+      await tester.tap(find.byKey(const Key('settings_change_password')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ForgotPasswordPage), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Criar senha'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('forgot_submit_button')));
+      await tester.pumpAndSettle();
+
+      expect(api.resetEmail, 'owner@test.com');
+      expect(
+        find.textContaining('Enviamos o link para owner@test.com'),
+        findsOneWidget,
+      );
+    });
+
+    // Sem o campo: backend antigo ou perfil salvo antes desta versão.
+    for (final user in [
+      {'email': 'owner@test.com'},
+      {'email': 'owner@test.com', 'has_password': true},
+    ]) {
+      testWidgets('settings keeps changing the password for $user',
+          (tester) async {
+        final api = _FakeApiService();
+        final auth = _FakeAuthService(api)..userData = user;
+
+        await tester.pumpWidget(_wrapSettings(api, auth));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Alterar senha'));
+        await tester.tap(find.text('Alterar senha'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ChangePasswordPage), findsOneWidget);
+      });
+    }
   });
 
   group('TwoFactorPage', () {

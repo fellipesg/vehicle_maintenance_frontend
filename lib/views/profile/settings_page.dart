@@ -6,6 +6,7 @@ import '../../services/api_error.dart';
 import '../../services/auth_service.dart';
 import '../../services/export_photos_preference.dart';
 import '../../theme/theme_controller.dart';
+import '../auth/forgot_password_page.dart';
 import '../auth/login_hub_page.dart';
 import 'change_password_page.dart';
 import 'two_factor_page.dart';
@@ -177,6 +178,9 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final themeController = context.watch<ThemeController>();
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final hasPassword = authService.hasPassword;
+    final email = authService.user?['email']?.toString();
 
     return Scaffold(
       appBar: AppBar(
@@ -241,13 +245,21 @@ class _SettingsPageState extends State<SettingsPage> {
                 ListTile(
                   key: const Key('settings_change_password'),
                   leading: const Icon(Icons.lock_outline),
-                  title: const Text('Alterar senha'),
+                  title: Text(hasPassword ? 'Alterar senha' : 'Criar senha'),
+                  subtitle: hasPassword
+                      ? null
+                      : const Text('Para entrar também com e-mail e senha'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: _isDeletingAccount
                       ? null
                       : () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => const ChangePasswordPage(),
+                              builder: (_) => hasPassword
+                                  ? const ChangePasswordPage()
+                                  : ForgotPasswordPage(
+                                      initialEmail: email,
+                                      createsPassword: true,
+                                    ),
                             ),
                           ),
                 ),
