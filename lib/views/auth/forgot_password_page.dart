@@ -10,9 +10,20 @@ import '../../services/api_service.dart';
 /// link de volta para o app. A resposta do backend é a mesma exista ou não a
 /// conta, então esta tela também não pode dizer se o e-mail estava cadastrado.
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({super.key, this.initialEmail});
+  const ForgotPasswordPage({
+    super.key,
+    this.initialEmail,
+    this.createsPassword = false,
+  });
 
   final String? initialEmail;
+
+  /// Aberta por quem está logado e nasceu pelo Google ou pela Apple: a conta
+  /// ainda não tem senha. O e-mail é o dela e não pode ser trocado aqui.
+  ///
+  /// A senha não é pedida no app porque a API não aceita criar uma só com a
+  /// sessão aberta: quem prova ser a pessoa é a caixa de entrada.
+  final bool createsPassword;
 
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
@@ -75,10 +86,15 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
       setState(() {
         _isSending = false;
-        _sentMessage = message?.isNotEmpty == true
-            ? message!
-            : 'Se este e-mail estiver cadastrado, você receberá um link em '
-                'alguns minutos.';
+        // Logado, a resposta neutra ("se este e-mail estiver cadastrado") só
+        // confundiria: a conta existe e é a dele.
+        _sentMessage = widget.createsPassword
+            ? 'Enviamos o link para ${_emailController.text.trim()}. Se não '
+                'chegar em alguns minutos, confira o spam.'
+            : message?.isNotEmpty == true
+                ? message!
+                : 'Se este e-mail estiver cadastrado, você receberá um link em '
+                    'alguns minutos.';
       });
     } catch (e) {
       if (mounted) {
@@ -100,7 +116,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Esqueci minha senha')),
+      appBar: AppBar(
+        title: Text(
+          widget.createsPassword ? 'Criar senha' : 'Esqueci minha senha',
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -116,8 +136,12 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Enviamos um link para você criar uma senha nova. Ele abre '
-                  'no navegador e vale por tempo limitado.',
+                  widget.createsPassword
+                      ? 'Você entra com o Google ou a Apple e ainda não tem uma '
+                          'senha. O link para criar abre no navegador. Depois '
+                          'de criar, você precisa entrar de novo no app.'
+                      : 'Enviamos um link para você criar uma senha nova. Ele '
+                          'abre no navegador e vale por tempo limitado.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -126,6 +150,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 TextFormField(
                   key: const Key('forgot_email_field'),
                   controller: _emailController,
+                  readOnly: widget.createsPassword,
                   decoration: const InputDecoration(
                     labelText: 'E-mail *',
                     prefixIcon: Icon(Icons.email_outlined),

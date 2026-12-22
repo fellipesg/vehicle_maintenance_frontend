@@ -57,6 +57,11 @@ class AuthService {
   /// Fotos das manutenções liberadas para esta conta (`features` do `/me`).
   bool get hasMaintenancePhotos => MaintenancePhotosFeature.isEnabledFor(user);
 
+  /// `false` só quando o backend diz que a conta nasceu pelo Google ou pela
+  /// Apple e ainda não tem senha. Campo ausente (backend antigo ou perfil salvo
+  /// antes dele) conta como ter senha, que é o comportamento de sempre.
+  bool get hasPassword => user?['has_password'] != false;
+
   bool get hasTwoFactorEnabled => user?['has_two_factor_enabled'] == true;
 
   /// Situação da análise do cadastro da oficina (`workshop_status` do `/me`).
