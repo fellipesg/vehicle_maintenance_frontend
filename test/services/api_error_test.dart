@@ -150,6 +150,7 @@ void main() {
       ));
 
       expect(exception.isWorkshopUnderReview, isTrue);
+      expect(exception.isWorkshopRejected, isFalse);
       expect(exception.statusCode, 403);
       expect(exception.message, workshopUnderReviewMessage);
       expect(exception.message, isNot(contains('under review')));
@@ -176,6 +177,90 @@ void main() {
 
       expect(exception.isWorkshopUnderReview, isFalse);
       expect(exception.message, 'Este veículo pertence a outra oficina.');
+    });
+  });
+
+  group('ApiException.from on the workshop gate error_code', () {
+    test('WORKSHOP_PENDING flags the wait even without the English phrase', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Qualquer outra frase.',
+          'error_code': 'WORKSHOP_PENDING',
+        },
+      ));
+
+      expect(exception.isWorkshopUnderReview, isTrue);
+      expect(exception.isWorkshopRejected, isFalse);
+      expect(exception.errorCode, 'WORKSHOP_PENDING');
+      expect(exception.message, workshopUnderReviewMessage);
+    });
+
+    test('WORKSHOP_REJECTED gets its own message, never the wait', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'O cadastro da sua oficina foi recusado. Fale com a '
+              'equipe pelo site para entender o motivo.',
+          'error_code': 'WORKSHOP_REJECTED',
+        },
+      ));
+
+      expect(exception.isWorkshopRejected, isTrue);
+      expect(exception.isWorkshopUnderReview, isFalse);
+      expect(exception.statusCode, 403);
+      expect(exception.errorCode, 'WORKSHOP_REJECTED');
+      expect(exception.message, workshopRejectedMessage);
+      expect(exception.message, isNot(contains('análise')));
+    });
+
+    test('the code wins over the legacy phrase', () {
+      // Se um dia o backend recusar com a frase antiga e o código novo, quem
+      // manda é o código: a recusada não pode voltar a ouvir "em análise".
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Your workshop is still under review. '
+              'You cannot create or change records yet.',
+          'error_code': 'WORKSHOP_REJECTED',
+        },
+      ));
+
+      expect(exception.isWorkshopRejected, isTrue);
+      expect(exception.isWorkshopUnderReview, isFalse);
+    });
+
+    test('an unknown code does not fall back to the phrase', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 403,
+        body: const {
+          'success': false,
+          'message': 'Your workshop is still under review. '
+              'You cannot create or change records yet.',
+          'error_code': 'WORKSHOP_SUSPENDED',
+        },
+      ));
+
+      expect(exception.isWorkshopUnderReview, isFalse);
+      expect(exception.isWorkshopRejected, isFalse);
+      expect(exception.errorCode, 'WORKSHOP_SUSPENDED');
+    });
+
+    test('the code only counts on a 403', () {
+      final exception = ApiException.from(dioError(
+        statusCode: 422,
+        body: const {
+          'success': false,
+          'message': 'Dados inválidos.',
+          'error_code': 'WORKSHOP_REJECTED',
+        },
+      ));
+
+      expect(exception.isWorkshopRejected, isFalse);
+      expect(exception.isWorkshopUnderReview, isFalse);
     });
   });
 

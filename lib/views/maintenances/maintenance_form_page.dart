@@ -456,13 +456,16 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
     }
 
     // O aviso vem depois de o botão parar de girar: o diálogo da oficina em
-    // análise espera a pessoa fechar, e um spinner atrás dele não para nunca.
+    // análise (ou recusada) espera a pessoa fechar, e um spinner atrás dele não para nunca.
     if (failure == null || !mounted) {
       return;
     }
 
-    if (failure.isWorkshopUnderReview) {
-      await showWorkshopUnderReviewNotice(context);
+    if (failure.isWorkshopUnderReview || failure.isWorkshopRejected) {
+      await showWorkshopUnderReviewNotice(
+        context,
+        rejected: failure.isWorkshopRejected,
+      );
       return;
     }
 
