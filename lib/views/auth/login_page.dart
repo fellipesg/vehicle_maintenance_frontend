@@ -17,6 +17,10 @@ import 'oauth_webview_page.dart';
 import 'register_page.dart';
 import 'two_factor_challenge_page.dart';
 
+/// Cadastro de oficina, que só existe no site.
+final Uri _workshopSignupUrl =
+    Uri.parse('https://revisalog.com.br/para-oficinas/cadastro');
+
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
@@ -136,7 +140,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   /// Caminho único de erro das três formas de entrar (e-mail, Apple, Google).
-  Future<void> _showLoginError(Object? error) async {
+  Future<void> _showLoginError(Object? error, {bool viaSocial = false}) async {
     if (error == null || !mounted) {
       return;
     }
@@ -161,6 +165,31 @@ class _LoginPageState extends State<LoginPage> {
           builder: (_) => LoginPage(
             portal: chosen,
             initialEmail: _emailController.text.trim(),
+          ),
+        ),
+      );
+      return;
+    }
+
+    // 403 sem áreas a sugerir: o Google ou a Apple confirmou a pessoa, mas o
+    // e-mail não tem conta nenhuma, e login social não cria oficina.
+    if (viaSocial &&
+        _portal == LoginPortal.oficina &&
+        apiError.statusCode == 403 &&
+        apiError.portals.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Não encontramos uma oficina com este e-mail. O cadastro da '
+            'oficina é feito no site.',
+          ),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Cadastrar',
+            onPressed: () => launchUrl(
+              _workshopSignupUrl,
+              mode: LaunchMode.externalApplication,
+            ),
           ),
         ),
       );
@@ -264,7 +293,7 @@ class _LoginPageState extends State<LoginPage> {
 
     // O erro vai para depois do `finally`: a dica de área errada abre um
     // diálogo que espera a pessoa, e um botão girando atrás dele não para.
-    await _showLoginError(failure);
+    await _showLoginError(failure, viaSocial: true);
   }
 
   Future<void> _handleGoogleLogin() async {
@@ -325,7 +354,7 @@ class _LoginPageState extends State<LoginPage> {
 
     // O erro vai para depois do `finally`: a dica de área errada abre um
     // diálogo que espera a pessoa, e um botão girando atrás dele não para.
-    await _showLoginError(failure);
+    await _showLoginError(failure, viaSocial: true);
   }
 
   Future<void> _handleSSOLogin(String provider) async {

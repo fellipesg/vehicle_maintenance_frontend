@@ -62,8 +62,10 @@ extension LoginPortalX on LoginPortal {
   /// lojista e de oficina são criadas pelo portal web.
   bool get canRegister => this == LoginPortal.usuario;
 
-  bool get supportsSocialLogin =>
-      this == LoginPortal.usuario || this == LoginPortal.lojista;
+  /// Todo portal do app entra com Google e Apple, como no site. Na oficina eles
+  /// só abrem conta que já existe: o cadastro pede CNPJ e endereço, no site. O
+  /// Painel administrador entra só com senha.
+  bool get supportsSocialLogin => this != LoginPortal.admin;
 
   String get registerCta => 'Criar conta gratuita';
 }

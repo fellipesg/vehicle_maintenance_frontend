@@ -126,6 +126,36 @@ ApiService mockApiService() {
   return apiService;
 }
 
+/// AuthService de verdade diante do 403 de e-mail sem conta: sem `error_code`
+/// nem `data.portals`, como a API responde.
+AuthService refusingAuthService() {
+  final api = ApiService(baseUrl: 'http://test');
+  api.dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) => handler.reject(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: options,
+            statusCode: 403,
+            data: const {
+              'success': false,
+              'message': 'This account does not have access to this portal.',
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+
+  return AuthService(
+    api,
+    tokenStorage: FakeAuthTokenStorage(),
+    fcmService: FakeFcmService(),
+  );
+}
+
 Widget buildLoginTestApp({
   required Widget home,
   required AuthService authService,
@@ -394,11 +424,35 @@ void main() {
       expect(find.text('Continuar com Twitter/X'), findsNothing);
     });
 
-    testWidgets('oficina login does not offer social buttons', (tester) async {
+    testWidgets('oficina signs in with Google and is offered Apple',
+        (tester) async {
+      final authService = RecordingAuthService();
+
+      await tester.pumpWidget(
+        buildLoginTestApp(
+          home: LoginPage(
+            portal: LoginPortal.oficina,
+            appleSignInEnabled: true,
+            loadGoogleToken: () async => 'google-id-token',
+          ),
+          authService: authService,
+        ),
+      );
+
+      expect(find.text('Continuar com a Apple'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Continuar com Google'));
+      await tester.tap(find.text('Continuar com Google'));
+      await tester.pumpAndSettle();
+
+      expect(authService.lastGooglePortal, 'oficina');
+    });
+
+    testWidgets('admin login does not offer social buttons', (tester) async {
       await tester.pumpWidget(
         buildLoginTestApp(
           home: const LoginPage(
-            portal: LoginPortal.oficina,
+            portal: LoginPortal.admin,
             appleSignInEnabled: true,
           ),
           authService: RecordingAuthService(),
@@ -407,6 +461,60 @@ void main() {
 
       expect(find.text('Continuar com a Apple'), findsNothing);
       expect(find.text('Continuar com Google'), findsNothing);
+    });
+
+    // O erro passa pelo AuthService de verdade: é ele que precisa preservar o
+    // status do 403 até a tela, nos dois provedores.
+    for (final button in ['Continuar com Google', 'Continuar com a Apple']) {
+      testWidgets('$button without a workshop points to the site sign-up',
+          (tester) async {
+        await tester.pumpWidget(
+          buildLoginTestApp(
+            home: LoginPage(
+              portal: LoginPortal.oficina,
+              appleSignInEnabled: true,
+              loadGoogleToken: () async => 'google-id-token',
+              loadAppleCredential: () async => const AppleSignInCredential(
+                identityToken: 'identity',
+                rawNonce: 'nonce',
+              ),
+            ),
+            authService: refusingAuthService(),
+          ),
+        );
+
+        await tester.ensureVisible(find.text(button));
+        await tester.tap(find.text(button));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(
+          find.textContaining('Não encontramos uma oficina com este e-mail'),
+          findsOneWidget,
+        );
+        expect(find.text('Cadastrar'), findsOneWidget);
+        expect(find.byType(HomePage), findsNothing);
+      });
+    }
+
+    testWidgets('a refused password on oficina does not suggest signing up',
+        (tester) async {
+      await tester.pumpWidget(
+        buildLoginTestApp(
+          home: const LoginPage(portal: LoginPortal.oficina),
+          authService: refusingAuthService(),
+        ),
+      );
+
+      await submitLoginForm(
+        tester,
+        email: 'oficina@example.com',
+        password: 'password123',
+      );
+
+      expect(find.text('Esta conta não tem acesso a este portal.'),
+          findsOneWidget);
+      expect(find.text('Cadastrar'), findsNothing);
     });
   });
 

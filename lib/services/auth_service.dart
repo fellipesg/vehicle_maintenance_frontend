@@ -321,17 +321,11 @@ class AuthService {
 
       return result;
     } on DioException catch (e) {
-      // A dica de área errada só serve estruturada: virando `Exception` de
-      // texto, `data.portals` se perde e a tela volta a dizer só "sem acesso".
-      final apiError = ApiException.from(e);
-      if (apiError.isWrongPortal) {
-        throw apiError;
-      }
-
-      final message = e.response?.data is Map
-          ? e.response?.data['message']?.toString()
-          : null;
-      throw Exception(message ?? 'Unable to authenticate with Google.');
+      // Estruturado, como na Apple: virando `Exception` de texto, o status e
+      // `data.portals` se perdem, e a tela não sabe se o e-mail abre outra
+      // área ou se não tem oficina nenhuma.
+      throw ApiException.from(e,
+          fallback: 'Unable to authenticate with Google.');
     } catch (e) {
       if (e is Exception) {
         rethrow;
