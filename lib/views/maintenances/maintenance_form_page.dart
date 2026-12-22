@@ -10,6 +10,7 @@ import '../../models/workshop_review_status.dart';
 import '../../services/api_error.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/store_under_review_notice.dart';
 import '../../widgets/workshop_under_review_notice.dart';
 import 'maintenance_item_form_dialog.dart';
 import '../workshops/workshop_search_page.dart';
@@ -465,6 +466,11 @@ class _MaintenanceFormPageState extends State<MaintenanceFormPage> {
         context,
         rejected: failure.isWorkshopRejected,
       );
+      return;
+    }
+
+    if (failure.isStoreUnderReview) {
+      await showStoreUnderReviewNotice(context);
       return;
     }
 

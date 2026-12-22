@@ -14,6 +14,7 @@ class ApiException implements Exception {
     this.fieldErrors = const {},
     this.isWorkshopUnderReview = false,
     this.isWorkshopRejected = false,
+    this.isStoreUnderReview = false,
     this.errorCode,
     this.portals = const [],
   });
@@ -33,6 +34,11 @@ class ApiException implements Exception {
   /// mesmo do [isWorkshopUnderReview], mas dizer "em análise" aqui seria
   /// mentira: não há espera, há uma resposta. Os dois nunca vêm `true` juntos.
   final bool isWorkshopRejected;
+
+  /// `true` no 403 que o middleware `EnsureGarageApproved` devolve enquanto a
+  /// loja do lojista está em análise. Mesmo portão da oficina: lê tudo, não
+  /// escreve nada (veículo, manutenção, perfil) até a equipe aprovar.
+  final bool isStoreUnderReview;
 
   /// `error_code` do corpo, quando o backend manda um: `WRONG_PORTAL` no
   /// login, `WORKSHOP_PENDING` e `WORKSHOP_REJECTED` no portão da oficina.
@@ -89,9 +95,9 @@ const String _genericFallback = 'Algo deu errado. Tente novamente.';
 
 /// Oficina recém-cadastrada fica em análise até a equipe aprovar. Nesse estado
 /// o backend libera a leitura e recusa toda escrita com 403 e uma mensagem em
-/// inglês — a única resposta de erro da API que chega ao app sem tradução.
-/// Traduzir aqui cobre de uma vez toda tela de escrita da oficina (OS, veículo
-/// por chassi, perfil, convite ao proprietário).
+/// inglês. Traduzir aqui cobre de uma vez toda tela de escrita da oficina (OS,
+/// veículo por chassi, perfil, convite ao proprietário). A loja do lojista
+/// passa pelo mesmo portão, com a frase própria em [storeUnderReviewMessage].
 const String workshopUnderReviewMessage =
     'Sua oficina ainda está em análise. Você poderá registrar OS e cadastrar '
     'veículos quando a equipe aprovar o cadastro.';
@@ -105,6 +111,14 @@ const String workshopRejectedMessage =
 
 const String _workshopPendingCode = 'WORKSHOP_PENDING';
 const String _workshopRejectedCode = 'WORKSHOP_REJECTED';
+
+/// Loja recém-cadastrada fica em análise do mesmo jeito: o
+/// `EnsureGarageApproved` libera a leitura e recusa toda escrita com 403 e uma
+/// mensagem em inglês. O lojista já entra pelo app, então sem isto ele via
+/// "Your store is still under review..." ao salvar um veículo ou manutenção.
+const String storeUnderReviewMessage =
+    'Sua loja ainda está em análise. Você poderá cadastrar e alterar veículos '
+    'e manutenções quando a equipe aprovar o cadastro.';
 
 ApiException _fromDio(DioException error, {String? fallback}) {
   final status = error.response?.statusCode;
@@ -126,6 +140,14 @@ ApiException _fromDio(DioException error, {String? fallback}) {
       statusCode: 403,
       isWorkshopUnderReview: true,
       errorCode: errorCode,
+    );
+  }
+
+  if (_isStoreUnderReview(status, error.response?.data)) {
+    return const ApiException(
+      storeUnderReviewMessage,
+      statusCode: 403,
+      isStoreUnderReview: true,
     );
   }
 
@@ -188,6 +210,19 @@ bool _isWorkshopUnderReview(int? status, dynamic data, String? errorCode) {
 
   return message is String &&
       message.toLowerCase().contains('workshop is still under review');
+}
+
+/// Mesmo critério de [_isWorkshopUnderReview], com a frase do
+/// `EnsureGarageApproved`.
+bool _isStoreUnderReview(int? status, dynamic data) {
+  if (status != 403 || data is! Map) {
+    return false;
+  }
+
+  final message = data['message'];
+
+  return message is String &&
+      message.toLowerCase().contains('store is still under review');
 }
 
 Map<String, List<String>> _fieldErrorsFrom(dynamic data) {
