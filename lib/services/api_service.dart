@@ -534,8 +534,12 @@ class ApiService {
     return await _dio.put('/me', data: {'export_include_photos': value});
   }
 
-  Future<Response> deleteAccount() async {
-    return await _dio.delete('/me');
+  /// Exclui a conta. O backend exige a senha atual: o token sozinho não basta.
+  Future<Response> deleteAccount({required String currentPassword}) async {
+    return await _dio.delete(
+      '/me',
+      data: {'current_password': currentPassword},
+    );
   }
 
   // Password endpoints
